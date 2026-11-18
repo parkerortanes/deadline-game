@@ -135,6 +135,7 @@ header .rule {
 #hud,
 #guess-round,
 #bullseye-round,
+#pick-decision,
 #result:not(:empty),
 #message:not(:empty),
 #end {
@@ -145,14 +146,60 @@ header .rule {
 
 #guess-round,
 #bullseye-round,
+#pick-decision,
 #end {
   padding: 14px;
 }
 
 #guess-round[hidden],
 #bullseye-round[hidden],
+#pick-decision[hidden],
 #end[hidden] {
   display: none;
+}
+
+#pick-decision { text-align: center; overflow-wrap: anywhere; }
+#decision-target {
+  color: var(--yellow);
+  font: 9px/1.7 var(--pixel);
+  margin: 0 0 8px;
+}
+#decision-pick { margin: 0; font-weight: 700; }
+.decision-score { margin: 8px 0; }
+#decision-points {
+  display: block;
+  color: var(--cyan);
+  font: 38px/1.15 var(--pixel);
+}
+#decision-unit,
+.decision-rule {
+  color: var(--muted);
+  font-size: 13px;
+}
+.decision-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.decision-actions button { color: var(--ink); }
+.decision-actions button:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+.decision-rule { margin: 10px 0 0; }
+#bullseye-prompt.muted { color: var(--muted); font-size: 14px; }
+#twist-prompt { margin: 0 0 10px; font-weight: 700; }
+
+/* Give the decision and the archery range room on short screens. */
+@media (max-height: 700px) {
+  main:has(#pick-decision:not([hidden])) #puzzle-date,
+  main:has(#pick-decision:not([hidden])) header .rule {
+    display: none;
+  }
+}
+
+@media (max-height: 600px) {
+  main:has(#pick-decision:not([hidden])) .header-buttons {
+    display: none;
+  }
+  #pick-decision { padding: 10px; }
 }
 
 /* ---- HUD bar ---- */

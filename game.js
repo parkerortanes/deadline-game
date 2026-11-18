@@ -193,6 +193,10 @@ const bullseyeButton = document.getElementById("bullseye-submit");
 const dymEl = document.getElementById("did-you-mean");
 const hintButton = document.getElementById("hint");
 const hintNamesEl = document.getElementById("hint-names");
+const bullseyePromptEl = document.getElementById("bullseye-prompt");
+const twistPromptEl = document.getElementById("twist-prompt");
+const decisionEl = document.getElementById("pick-decision");
+const stickButton = document.getElementById("stick");
 
 const endSection = document.getElementById("end");
 
@@ -326,6 +330,8 @@ const rounds = planRounds(today, isPractice);
 let roundIndex = 0;
 let suggestion = null; // current "Did you mean" item
 let hintUsed = false;  // Hint pressed this round (-10)
+let firstPick = null;
+let twisted = false;
 const results = [];    // one entry per finished round, for the end screen
 
 // True once the current round has its one answer.
@@ -347,7 +353,7 @@ function updateHud() {
   document.getElementById("hud-score").textContent = "SCORE " + total;
 }
 
-function showRound() {
+function showRound(pending) {
   const round = rounds[roundIndex];
   updateHud();
   resetScene();
@@ -360,6 +366,11 @@ function showRound() {
   hintUsed = false;
   hintButton.disabled = false;
   hintNamesEl.textContent = "";
+  firstPick = null;
+  twisted = false;
+  decisionEl.hidden = true;
+  twistPromptEl.hidden = true;
+  bullseyePromptEl.classList.remove("muted");
 
   guessSection.hidden = round.type !== "guess";
   bullseyeSection.hidden = round.type !== "bullseye";
@@ -369,11 +380,18 @@ function showRound() {
       round.category.question.replace("{name}", round.item.name);
     resetInput(guessInput, guessButton);
   } else {
-    document.getElementById("bullseye-prompt").textContent = bullseyePrompt(round);
+    bullseyePromptEl.textContent = bullseyePrompt(round);
     const badge = document.getElementById("multiplier");
     badge.textContent = "×" + round.multiplier + " points";
     badge.hidden = round.multiplier === 1;
-    resetInput(pickInput, bullseyeButton);
+    if (pending && pending.round === roundIndex) {
+      firstPick = round.category.items.find(function (item) {
+        return item.name === pending.first && (!round.twist || round.twist.test(item));
+      }) || null;
+    }
+    if (!firstPick) resetInput(pickInput, bullseyeButton);
+    else if (pending.twisted) showTwistAnswer();
+    else showPickDecision();
   }
 }
 
@@ -403,6 +421,7 @@ function finishRound(result, html, years) {
   saveProgress();
   messageEl.textContent = "";
   dymEl.hidden = true;
+  decisionEl.hidden = true;
   // The question steps aside for the archery scene (a small copy stays on the card);
   // showRound brings it back.
   const asked = document.getElementById(rounds[roundIndex].type === "guess" ? "question" : "bullseye-prompt").textContent;
@@ -502,6 +521,7 @@ guessForm.addEventListener("submit", function (event) {
 
 bullseyeForm.addEventListener("submit", function (event) {
   event.preventDefault();
+  if (roundAnswered() || !decisionEl.hidden) return;
   const items = rounds[roundIndex].category.items;
 
   // Enter while "Did you mean" is showing = Yes.
@@ -553,7 +573,7 @@ function hintItems(round) {
 }
 
 hintButton.addEventListener("click", function () {
-  if (hintUsed || roundAnswered()) return;
+  if (hintUsed || firstPick || roundAnswered()) return;
   hintUsed = true;
   hintButton.disabled = true;
   hintNamesEl.textContent = "Maybe: " + hintItems(rounds[roundIndex]).map(function (i) {
@@ -564,21 +584,71 @@ hintButton.addEventListener("click", function () {
 
 // A name off the twist doesn't count as the answer: say so and let them try again.
 function tryPick(item) {
+  if (!item || roundAnswered() || !decisionEl.hidden) return;
+  dymEl.hidden = true;
+  if (item === firstPick) {
+    messageEl.textContent = "That's your first pick. Name a different one.";
+    pickInput.focus();
+    return;
+  }
   const twist = rounds[roundIndex].twist;
   if (twist && !twist.test(item)) {
-    dymEl.hidden = true;
     messageEl.textContent = item.name + " doesn't fit: it has to " + twist.must + ". Try again.";
     pickInput.focus();
     return;
   }
-  finishBullseye(item);
+  if (twisted) {
+    finishBullseye(item);
+    return;
+  }
+  firstPick = item;
+  saveProgress(true);
+  showPickDecision();
+}
+
+function showPickDecision() {
+  const round = rounds[roundIndex];
+  messageEl.textContent = "";
+  bullseyeSection.hidden = true;
+  hintButton.disabled = true;
+  document.getElementById("decision-target").textContent =
+    "ROUND " + (roundIndex + 1) + " · TARGET " + (round.anchor ? "HIDDEN" : round.target);
+  document.getElementById("decision-pick").textContent = firstPick.name + " (" + firstPick.year + ")";
+  document.getElementById("decision-points").textContent = round.anchor ? "???" : bullseyeScore(firstPick, round);
+  document.getElementById("decision-unit").textContent = round.anchor ? "points hidden" : "points at stake";
+  decisionEl.hidden = false;
+  stickButton.focus();
+}
+
+function showTwistAnswer() {
+  twisted = true;
+  decisionEl.hidden = true;
+  bullseyeSection.hidden = false;
+  bullseyePromptEl.classList.add("muted");
+  twistPromptEl.hidden = false;
+  hintButton.disabled = true;
+  resetInput(pickInput, bullseyeButton);
+}
+
+stickButton.addEventListener("click", function () {
+  if (!decisionEl.hidden) finishBullseye(firstPick);
+});
+
+document.getElementById("twist").addEventListener("click", function () {
+  if (decisionEl.hidden) return;
+  showTwistAnswer();
+  saveProgress(true);
+});
+
+// Hint's -10 comes off first, then the round's multiplier.
+function bullseyeScore(item, round) {
+  return Math.round(Math.max(0, scoreGuess(item.year, round.target) - (hintUsed ? 10 : 0)) * round.multiplier);
 }
 
 function finishBullseye(item) {
   const round = rounds[roundIndex];
   const target = round.target;
-  // Hint's -10 comes off first, then the round's multiplier (x1.5 twist, x2 deadline).
-  const score = Math.round(Math.max(0, scoreGuess(item.year, target) - (hintUsed ? 10 : 0)) * round.multiplier);
+  const score = bullseyeScore(item, round);
   const label = labelFor(item.year, target);
 
   // Best possible answers: exact hits, or the latest ones in time if nothing hits exactly.
@@ -616,10 +686,13 @@ function finishBullseye(item) {
       line: "Bullseye · " + round.category.title + " · " + deadline +
         (round.twist ? " · twist: " + round.twist.text : "") + " · " +
         item.name + " (" + item.year + ") · " + label + " · " + score +
-        (round.multiplier > 1 ? " (×" + round.multiplier + ")" : "") + (hintUsed ? " (hint)" : ""),
+        (round.multiplier > 1 ? " (×" + round.multiplier + ")" : "") + (hintUsed ? " (hint)" : "") +
+        (twisted ? " (twisted)" : ""),
+      twisted: twisted,
     },
     (round.anchor ? '<p class="anchor-reveal">' + anchorText + "</p>" : "") +
     "<p>Your pick: " + item.name + " (" + item.year + ")</p>" +
+    (twisted ? "<p>Twisted: first pick " + firstPick.name + " (" + firstPick.year + ")</p>" : "") +
     (hintUsed ? "<p>Hint used (-10)</p>" : "") +
     (item.note ? "<p>Note: " + item.note + "</p>" : "") +
     (beatLine ? '<p class="beat">' + beatLine + "</p>" : "") +
@@ -674,7 +747,7 @@ const LABEL_EMOJI = {
 
 // "Deadline No. 1  512/650 🎯🟩💥🟨🟩" (No. 1 = FIRST_DAY).
 function shareLine(total) {
-  const emojis = results.map(function (r) { return LABEL_EMOJI[r.label]; }).join("");
+  const emojis = results.map(function (r) { return LABEL_EMOJI[r.label] + (r.twisted ? "🔁" : ""); }).join("");
   return "Deadline No. " + (dayNumber(today) + 1) + "  " + total + "/" + maxTotal() + " " + emojis;
 }
 
@@ -758,10 +831,11 @@ function writeSaved() {
 
 const saved = loadSaved();
 
-// Saves today's finished rounds, so a reload picks up where the player left off.
-function saveProgress() {
+// Saves today's finished rounds and any first pick still in play.
+function saveProgress(keepPending) {
   if (isPractice) return;
   saved.progress = { date: dateKey(today), results: results };
+  if (keepPending) saved.progress.pending = { round: roundIndex, first: firstPick.name, twisted: twisted };
   writeSaved();
 }
 
@@ -793,12 +867,14 @@ document.getElementById("puzzle-date").textContent = isPractice
 document.getElementById("practice-controls").hidden = !isPractice;
 
 // Daily game: bring back any rounds already played today.
+let pending;
 if (!isPractice && saved.progress && saved.progress.date === dateKey(today)) {
   results.push(...saved.progress.results);
   roundIndex = results.length;
+  pending = saved.progress.pending;
 }
 if (roundIndex < rounds.length) {
-  showRound();
+  showRound(pending);
 } else {
   showEnd();
 }

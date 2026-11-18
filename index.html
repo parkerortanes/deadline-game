@@ -44,6 +44,7 @@
       <!-- "×1.5 points" / "×2 points" on the harder rounds -->
       <p id="multiplier" hidden></p>
       <p id="bullseye-prompt"></p>
+      <p id="twist-prompt" hidden>Twist! Name one new answer.</p>
       <form id="bullseye-form">
         <input id="pick" type="text" placeholder="Type a name" autocomplete="off">
         <button id="bullseye-submit" type="submit">Submit</button>
@@ -60,7 +61,21 @@
       </p>
     </section>
 
-    <p id="message"></p>
+    <section id="pick-decision" aria-label="Stick or Twist" hidden>
+      <p id="decision-target"></p>
+      <p id="decision-pick"></p>
+      <div class="decision-score">
+        <strong id="decision-points"></strong>
+        <span id="decision-unit"></span>
+      </div>
+      <div class="decision-actions">
+        <button id="stick" type="button">STICK</button>
+        <button id="twist" type="button">TWIST</button>
+      </div>
+      <p class="decision-rule">Stick keeps it. Twist swaps it for one new answer: it counts even if worse, and past the target busts for 0.</p>
+    </section>
+
+    <p id="message" aria-live="polite"></p>
     <div id="result"></div>
     <button id="next" type="button" hidden>Next round</button>
 
