@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deadline</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Full-screen pixel archery range behind everything (drawn by art.js) -->
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <main>
+    <header>
+      <div class="title-row">
+        <canvas id="mascot" class="mascot" width="11" height="13" aria-hidden="true"></canvas>
+        <h1>Deadline</h1>
+      </div>
+      <p id="puzzle-date"></p>
+      <p class="rule">Get as close as you can without going over.</p>
+      <div class="header-buttons">
+        <button id="practice" class="secondary" type="button">Practice</button>
+        <button id="sound" class="secondary" type="button"></button>
+      </div>
+    </header>
+
+    <!-- Arcade-style bar: round, one square per round, running score -->
+    <div id="hud">
+      <span id="hud-round"></span>
+      <span id="hud-boxes"></span>
+      <span id="hud-score"></span>
+    </div>
+
+    <!-- Guess round -->
+    <section id="guess-round" hidden>
+      <p id="question"></p>
+      <form id="guess-form">
+        <input id="guess" type="text" inputmode="numeric" placeholder="Year" autocomplete="off">
+        <button id="guess-submit" type="submit">Submit</button>
+      </form>
+    </section>
+
+    <!-- Bullseye round -->
+    <section id="bullseye-round" hidden>
+      <!-- "×1.5 points" / "×2 points" on the harder rounds -->
+      <p id="multiplier" hidden></p>
+      <p id="bullseye-prompt"></p>
+      <form id="bullseye-form">
+        <input id="pick" type="text" placeholder="Type a name" autocomplete="off">
+        <button id="bullseye-submit" type="submit">Submit</button>
+      </form>
+      <!-- Hint: 3 names (years hidden), one may be too late. Costs 10 points. -->
+      <p id="hint-row">
+        <button id="hint" class="secondary" type="button">Hint (-10)</button>
+        <span id="hint-names"></span>
+      </p>
+      <p id="did-you-mean" hidden>
+        <span id="dym-text"></span>
+        <button id="dym-yes" type="button">Yes</button>
+        <button id="dym-no" class="secondary" type="button">No</button>
+      </p>
+    </section>
+
+    <p id="message"></p>
+    <div id="result"></div>
+    <button id="next" type="button" hidden>Next round</button>
+
+    <!-- End screen -->
+    <section id="end" hidden>
+      <canvas id="end-mascot" class="mascot mascot-big" width="11" height="13" aria-hidden="true"></canvas>
+      <h2 id="total"></h2>
+      <ol id="breakdown"></ol>
+      <div id="share" hidden>
+        <p id="share-line"></p>
+        <button id="copy" type="button">Copy</button>
+        <p id="stats"></p>
+        <p id="countdown"></p>
+      </div>
+      <p id="practice-controls" hidden>
+        <button id="practice-again" class="secondary" type="button">Practice again</button>
+        <a href="index.html">Back to today's puzzle</a>
+      </p>
+    </section>
+  </main>
+
+  <script src="data/data.js"></script>
+  <script src="data/inventions.js"></script>
+  <script src="data/births.js"></script>
+  <script src="data/companies.js"></script>
+  <script src="data/movies.js"></script>
+  <script src="data/songs.js"></script>
+  <script src="data/history.js"></script>
+  <script src="data/anchors.js"></script>
+  <script src="art.js"></script>
+  <script src="sound.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

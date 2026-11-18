@@ -1,0 +1,579 @@
+@font-face {
+  font-family: "Press Start 2P";
+  src: url("fonts/press-start-2p.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+/* Pixel archery range: sky + vibrant green grass behind everything (the #scene canvas),
+   dark green cards floating on top. Colors in one place so they're easy to tweak. */
+:root {
+  --sky: #57b8ff;       /* fallback behind the scene */
+  --ink: #0b2540;       /* dark text drawn straight on the sky */
+  --panel: #0d3b22;     /* cards */
+  --border: #062414;
+  --text: #ffffff;
+  --muted: #b6e8c6;
+  --pink: #ff2e88;      /* DEADLINE, buttons, bust */
+  --pink-dark: #d81b6f;
+  --cyan: #2de2e6;      /* score, close */
+  --yellow: #ffe14d;    /* bullseye */
+  --lavender: #c3b1ff;  /* under */
+  --dim: #7fa58d;       /* way under */
+  --pixel: "Press Start 2P", ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box; /* padding counts inside widths, so nothing pokes out sideways */
+}
+
+body {
+  font-family: system-ui, sans-serif;
+  margin: 0;
+  padding: 16px;
+  background: var(--sky);
+  color: var(--text);
+  line-height: 1.4;
+  min-height: 100vh;
+}
+
+/* The pixel scene stays put behind the page, even when it scrolls. */
+#scene {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 0;
+}
+
+/* The range bumps when the arrow hits. */
+#scene.jolt {
+  animation: jolt 0.2s;
+}
+
+#scene.jolt-big {
+  animation: jolt-big 0.3s;
+}
+
+@keyframes jolt {
+  0%, 100% { transform: translate(0, 0); }
+  30% { transform: translate(2px, 3px); }
+  60% { transform: translate(-2px, -1px); }
+}
+
+@keyframes jolt-big {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(5px, 6px); }
+  45% { transform: translate(-5px, -3px); }
+  70% { transform: translate(3px, 2px); }
+}
+
+main {
+  position: relative;
+  z-index: 1; /* above the scene */
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+canvas {
+  image-rendering: pixelated; /* keep pixel art crisp when scaled up */
+}
+
+/* ---- Header (sits on the sky) ---- */
+
+header {
+  text-align: center;
+  margin-bottom: 14px;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.mascot {
+  width: 44px;
+  height: 52px;
+}
+
+h1 {
+  font-family: var(--pixel);
+  font-size: 26px;
+  font-weight: normal;
+  text-transform: uppercase;
+  color: var(--pink);
+  text-shadow: 3px 3px 0 var(--ink); /* hard pixel shadow */
+  margin: 0;
+}
+
+#puzzle-date,
+header .rule {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+#puzzle-date {
+  margin: 10px 0 0;
+}
+
+.rule {
+  margin: 6px 0;
+}
+
+.header-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* ---- Cards (float over the scene) ---- */
+
+#hud,
+#guess-round,
+#bullseye-round,
+#result:not(:empty),
+#message:not(:empty),
+#end {
+  background: var(--panel);
+  border: 3px solid var(--border);
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.35);
+}
+
+#guess-round,
+#bullseye-round,
+#end {
+  padding: 14px;
+}
+
+#guess-round[hidden],
+#bullseye-round[hidden],
+#end[hidden] {
+  display: none;
+}
+
+/* ---- HUD bar ---- */
+
+#hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--pixel);
+  font-size: 10px;
+  padding: 10px;
+  margin-bottom: 14px;
+}
+
+#hud-round { color: var(--yellow); }
+#hud-score { color: var(--cyan); }
+
+#hud-boxes {
+  display: flex;
+  gap: 4px;
+}
+
+#hud-boxes .box {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--dim);
+}
+
+/* Result colors, used by the HUD squares and the result label. */
+.box.label-bullseye { background: var(--yellow); border-color: var(--yellow); }
+.box.label-close { background: var(--cyan); border-color: var(--cyan); }
+.box.label-under { background: var(--lavender); border-color: var(--lavender); }
+.box.label-way-under { background: var(--dim); border-color: var(--dim); }
+.box.label-bust { background: var(--pink); border-color: var(--pink); }
+
+/* ---- Buttons and inputs ---- */
+
+input,
+button {
+  font-size: 16px; /* 16px+ stops iPhones zooming in when you tap the box */
+  min-height: 48px; /* big enough to tap with a thumb */
+  border-radius: 0; /* square corners = pixel look */
+}
+
+input {
+  font-family: inherit;
+  padding: 10px 12px;
+  border: 3px solid var(--border);
+  background: #ffffff;
+  color: #111;
+  caret-color: var(--pink);
+}
+
+input::placeholder {
+  color: #889;
+}
+
+input:focus {
+  outline: none;
+  border-color: var(--yellow);
+}
+
+button {
+  font-family: var(--pixel);
+  font-size: 12px;
+  padding: 10px 16px;
+  border: 3px solid var(--border);
+  background: var(--pink);
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.45); /* chunky pixel drop shadow */
+}
+
+button:hover {
+  background: var(--pink-dark);
+}
+
+button:active {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.45);
+}
+
+button.secondary {
+  background: transparent;
+  color: var(--text);
+  border-color: var(--muted);
+}
+
+button.secondary:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* Header buttons sit on the sky, so they get a light background. */
+header button.secondary {
+  background: rgba(255, 255, 255, 0.75);
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
+header button.secondary:hover {
+  background: #fff;
+}
+
+button:disabled,
+input:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+button:disabled:hover {
+  background: var(--pink);
+}
+
+#practice,
+#sound {
+  min-height: 40px;
+  padding: 6px 14px;
+  font-size: 10px;
+}
+
+#sound {
+  font-family: system-ui, sans-serif;
+  font-size: 18px;
+  padding: 4px 10px;
+}
+
+/* ---- Rounds ---- */
+
+#question,
+#bullseye-prompt {
+  font-size: 1.3em;
+  font-weight: bold;
+  margin: 0 0 8px;
+}
+
+/* Answer box grows to fill the row; Submit sits beside it. */
+#guess-form,
+#bullseye-form {
+  display: flex;
+  gap: 10px;
+  margin: 12px 0 0;
+}
+
+#guess-form input,
+#bullseye-form input {
+  flex: 1;
+  min-width: 0; /* lets the box shrink on narrow phones */
+}
+
+#hint-row {
+  margin: 10px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+#hint-names {
+  flex: 1 1 100%;
+  font-weight: 600;
+}
+
+#hint-names:empty {
+  display: none;
+}
+
+#did-you-mean {
+  border: 3px solid var(--muted);
+  padding: 12px;
+  margin: 12px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+#dym-text {
+  flex: 1 1 100%;
+  font-weight: 600;
+}
+
+#did-you-mean button {
+  flex: 1;
+}
+
+#did-you-mean[hidden] {
+  display: none; /* display:flex above would otherwise override hidden */
+}
+
+#message {
+  color: var(--pink);
+  font-weight: 600;
+  margin: 10px 0;
+}
+
+#message:not(:empty) {
+  padding: 8px 12px;
+}
+
+/* ---- Round result ---- */
+
+#result {
+  position: relative; /* confetti falls inside this box */
+  overflow: hidden;
+}
+
+#result:not(:empty) {
+  padding: 12px 14px;
+}
+
+/* After the arrow lands, the result card rises into place. */
+#result.slide-in {
+  animation: slide-in 0.25s ease-out;
+}
+
+@keyframes slide-in {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+#result p {
+  margin: 4px 0;
+}
+
+.asked {
+  color: var(--muted);
+  font-size: 0.9em;
+  margin: 0 0 8px !important;
+}
+
+/* "You beat 80% of possible answers" */
+.beat {
+  color: var(--yellow);
+  font-weight: bold;
+}
+
+.score-pop {
+  font-family: var(--pixel);
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 14px;
+  margin: 6px 0 10px !important;
+}
+
+.pop-label {
+  font-size: 16px;
+  text-transform: uppercase;
+  animation: stamp 0.3s ease-out;
+}
+
+.pop-points {
+  font-size: 20px;
+  color: var(--cyan);
+}
+
+/* Multiplier on the harder rounds: badge above the prompt, and next to the points. */
+#multiplier {
+  display: inline-block;
+  font-family: var(--pixel);
+  font-size: 11px;
+  text-transform: uppercase;
+  color: var(--panel);
+  background: var(--yellow);
+  padding: 5px 8px;
+  margin: 0 0 10px;
+}
+
+#multiplier[hidden] {
+  display: none;
+}
+
+.pop-mult {
+  font-size: 14px;
+  color: var(--yellow);
+}
+
+.label-bullseye { color: var(--yellow); }
+.label-close { color: var(--cyan); }
+.label-under { color: var(--lavender); }
+.label-way-under { color: var(--dim); }
+.label-bust { color: var(--pink); }
+
+.anchor-reveal {
+  font-weight: 600;
+  color: var(--yellow);
+  padding-bottom: 6px;
+  border-bottom: 2px solid var(--border);
+  margin-bottom: 8px !important;
+}
+
+#next {
+  width: 100%;
+  margin-top: 14px;
+}
+
+/* ---- Effects ---- */
+
+@keyframes stamp {
+  from { transform: scale(2.2); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.confetti {
+  position: absolute;
+  top: -8px;
+  width: 6px;
+  height: 6px;
+  animation: confetti-fall 1.4s ease-in forwards;
+}
+
+@keyframes confetti-fall {
+  to { transform: translate(var(--drift), 260px) rotate(180deg); opacity: 0; }
+}
+
+.shake {
+  animation: shake 0.4s;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-6px, 2px); }
+  40% { transform: translate(6px, -2px); }
+  60% { transform: translate(-4px, 0); }
+  80% { transform: translate(4px, 2px); }
+}
+
+.flash {
+  position: fixed;
+  inset: 0;
+  background: var(--pink);
+  pointer-events: none;
+  animation: flash 0.4s forwards;
+  z-index: 5;
+}
+
+@keyframes flash {
+  from { opacity: 0.35; }
+  to { opacity: 0; }
+}
+
+/* ---- End screen ---- */
+
+.mascot-big {
+  display: block;
+  width: 66px;
+  height: 78px;
+  margin: 4px auto 0;
+}
+
+#total {
+  font-family: var(--pixel);
+  font-weight: normal;
+  text-align: center;
+  font-size: 20px;
+  line-height: 1.5;
+  color: var(--yellow);
+  margin: 10px 0 14px;
+}
+
+#breakdown {
+  padding-left: 1.4em;
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+
+#breakdown li {
+  margin: 8px 0;
+  overflow-wrap: anywhere; /* long names wrap instead of pushing the page wider */
+}
+
+#share {
+  border: 3px solid var(--muted);
+  padding: 16px;
+  text-align: center;
+}
+
+#share-line {
+  font-size: 1.05em; /* fits on one line on a phone */
+  white-space: pre-wrap; /* keep the two spaces after the number, but still wrap */
+  margin: 0 0 12px;
+}
+
+#copy {
+  width: 100%;
+}
+
+#stats,
+#countdown {
+  color: var(--muted);
+  margin: 12px 0 0;
+}
+
+#stats {
+  font-family: var(--pixel);
+  font-size: 10px;
+  line-height: 1.8;
+  color: var(--cyan);
+}
+
+#practice-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px 16px;
+}
+
+#practice-controls[hidden] {
+  display: none;
+}
+
+a {
+  color: var(--cyan);
+  font-weight: 600;
+}
+
+/* Desktop: a bit more room. */
+@media (min-width: 700px) {
+  body {
+    padding: 32px 16px;
+  }
+}
