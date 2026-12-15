@@ -329,7 +329,7 @@ const rounds = planRounds(today, isPractice);
 
 let roundIndex = 0;
 let suggestion = null; // current "Did you mean" item
-let hintUsed = false;  // Hint pressed this round (-10)
+let hintNames = null;  // Revealed names, or null before using Hint
 let firstPick = null;
 let twisted = false;
 const results = [];    // one entry per finished round, for the end screen
@@ -363,9 +363,7 @@ function showRound(pending) {
   nextButton.hidden = true;
   dymEl.hidden = true;
   suggestion = null;
-  hintUsed = false;
-  hintButton.disabled = false;
-  hintNamesEl.textContent = "";
+  setHintNames();
   firstPick = null;
   twisted = false;
   decisionEl.hidden = true;
@@ -385,6 +383,7 @@ function showRound(pending) {
     badge.textContent = "×" + round.multiplier + " points";
     badge.hidden = round.multiplier === 1;
     if (pending && pending.round === roundIndex) {
+      setHintNames(pending.hintNames);
       firstPick = round.category.items.find(function (item) {
         return item.name === pending.first && (!round.twist || round.twist.test(item));
       }) || null;
@@ -572,13 +571,18 @@ function hintItems(round) {
   return shuffled(picks, Math.random);
 }
 
+function setHintNames(names = null) {
+  hintNames = names;
+  hintButton.disabled = Boolean(hintNames);
+  hintNamesEl.textContent = hintNames ? "Maybe: " + hintNames.join(" · ") : "";
+}
+
 hintButton.addEventListener("click", function () {
-  if (hintUsed || firstPick || roundAnswered()) return;
-  hintUsed = true;
-  hintButton.disabled = true;
-  hintNamesEl.textContent = "Maybe: " + hintItems(rounds[roundIndex]).map(function (i) {
+  if (hintNames || firstPick || roundAnswered()) return;
+  setHintNames(hintItems(rounds[roundIndex]).map(function (i) {
     return i.name;
-  }).join(" · ");
+  }));
+  saveProgress(true);
   pickInput.focus();
 });
 
@@ -642,7 +646,7 @@ document.getElementById("twist").addEventListener("click", function () {
 
 // Hint's -10 comes off first, then the round's multiplier.
 function bullseyeScore(item, round) {
-  return Math.round(Math.max(0, scoreGuess(item.year, round.target) - (hintUsed ? 10 : 0)) * round.multiplier);
+  return Math.round(Math.max(0, scoreGuess(item.year, round.target) - (hintNames ? 10 : 0)) * round.multiplier);
 }
 
 function finishBullseye(item) {
@@ -686,14 +690,14 @@ function finishBullseye(item) {
       line: "Bullseye · " + round.category.title + " · " + deadline +
         (round.twist ? " · twist: " + round.twist.text : "") + " · " +
         item.name + " (" + item.year + ") · " + label + " · " + score +
-        (round.multiplier > 1 ? " (×" + round.multiplier + ")" : "") + (hintUsed ? " (hint)" : "") +
+        (round.multiplier > 1 ? " (×" + round.multiplier + ")" : "") + (hintNames ? " (hint)" : "") +
         (twisted ? " (twisted)" : ""),
       twisted: twisted,
     },
     (round.anchor ? '<p class="anchor-reveal">' + anchorText + "</p>" : "") +
     "<p>Your pick: " + item.name + " (" + item.year + ")</p>" +
     (twisted ? "<p>Twisted: first pick " + firstPick.name + " (" + firstPick.year + ")</p>" : "") +
-    (hintUsed ? "<p>Hint used (-10)</p>" : "") +
+    (hintNames ? "<p>Hint used (-10)</p>" : "") +
     (item.note ? "<p>Note: " + item.note + "</p>" : "") +
     (beatLine ? '<p class="beat">' + beatLine + "</p>" : "") +
     "<p>" + bestLine + "</p>",
@@ -809,7 +813,7 @@ function startCountdown() {
 // ---- Saved stats and progress (daily game only, kept in this browser) ----
 
 // Everything lives under one localStorage key:
-// { played, best, streak, lastDone: "2026-10-27", progress: { date, results } }
+// { played, best, streak, lastDone: "2026-10-27", progress: { date, results, pending } }
 const STORAGE_KEY = "deadline";
 
 function loadSaved() {
@@ -831,11 +835,18 @@ function writeSaved() {
 
 const saved = loadSaved();
 
-// Saves today's finished rounds and any first pick still in play.
+// Saves today's finished rounds and, while a round is in play, its hint and first pick.
 function saveProgress(keepPending) {
   if (isPractice) return;
   saved.progress = { date: dateKey(today), results: results };
-  if (keepPending) saved.progress.pending = { round: roundIndex, first: firstPick.name, twisted: twisted };
+  if (keepPending) {
+    saved.progress.pending = {
+      round: roundIndex,
+      first: firstPick ? firstPick.name : null,
+      twisted: twisted,
+      hintNames: hintNames
+    };
+  }
   writeSaved();
 }
 
